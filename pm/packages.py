@@ -249,11 +249,12 @@ class Python(_BionicDebArm, BinaryPackage, DebPackage):
     # termux-main (official termux repo) python deb. A separate supplier from
     # python-build-standalone, so the bionic row is a manual pin -- never
     # derived from the desktop version, and pm update leaves it alone (no
-    # bionic resolver).
+    # bionic resolver). The pool filename includes the Debian revision
+    # Termux published (python_3.14.10-3); 3.14.11 is not in the pool yet.
     deb_package = "python"
     _BIONIC_URL = (
         "https://packages.termux.dev/apt/termux-main/pool/main/p/python/"
-        "python_3.14.10_aarch64.deb"
+        "python_3.14.10-3_aarch64.deb"
     )
     # Termux links its interpreter for the one place Termux installs it: the RUNPATH is
     # $PREFIX/lib, where a phone keeps Termux's own libpython, often another patch release under
@@ -1028,9 +1029,11 @@ class Nodejs(_BionicDebArm, BinaryPackage, DebPackage):
 
     def fetch_url(self, version: str, target: str) -> str:
         if target == "linux-arm64-bionic":
-            # Pool filename is nodejs_<version>_aarch64.deb. <version> is the
-            # upstream version plus a Debian revision only when the pool
-            # publishes one (26.4.0-1 did; 26.12.1 does not).
+            # Pool filename is nodejs_<version>_aarch64.deb. <version> includes
+            # a Debian revision when the pool publishes one (26.15.0-1 does;
+            # 26.13.1 did not). The bionic row names that file; the lock
+            # version stays the nodejs.org version. The bionic test feeds
+            # fetch_url the version parsed from the filename.
             return f"https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_{version}_aarch64.deb"
         plat = _NODE_PLAT[target]
         ext = "zip" if target.startswith("win32") else "tar.xz"
