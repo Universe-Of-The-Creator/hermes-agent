@@ -2,6 +2,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import tomllib
 
 import pytest
 
@@ -300,3 +301,105 @@ def test_a_timed_out_status_probe_never_strands_index_lock(tmp_path):
     _git_version_info(tmp_path, include_untracked=True)
 
     assert not (tmp_path / ".git" / "index.lock").exists()
+
+
+def _git(repo: Path, *args: str) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=repo, text=True, capture_output=True, check=True,
+        env={"HOME": str(repo.parent), "PATH": os.environ["PATH"]},
+    )
+    return result.stdout.strip()
+
+
+def _init_repo(repo: Path) -> None:
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    _git(repo, "config", "user.name", "Hermes Test")
+    _git(repo, "config", "user.email", "hermes@example.invalid")
+
+
+def test_fork_version_file_wins_without_a_fork_tag(tmp_path, monkeypatch):
+    """A checkout that only has upstream vX.Y.Z tags still shows the fork build."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    (repo / "tracked").write_text("release\n", encoding="utf-8")
+    _git(repo, "add", "tracked")
+    _git(repo, "commit", "-qm", "release")
+    _git(repo, "tag", "v1.0.5")
+    fork = repo / "hermes_cli"
+    fork.mkdir()
+    (fork / "FORK_VERSION").write_text("1.0.5+uotc.1\n", encoding="utf-8")
+    (repo / "tracked").write_text("fork\n", encoding="utf-8")
+    _git(repo, "commit", "-qam", "fork change")
+
+    monkeypatch.setattr("hermes_cli.version_info._resolve_stamp_file", lambda: None)
+    monkeypatch.setattr("hermes_cli.version_info._resolve_repo_dir", lambda: repo)
+    info = get_version_info()
+
+    assert info.base_version == "1.0.5+uotc.1"
+    assert info.derived_version == "1.0.5+uotc.1"
+    assert info.display_version == "1.0.5+uotc.1"
+    assert info.distance == 0
+
+
+def test_fork_tag_beats_the_same_stable_tag_and_is_not_a_stable_release(tmp_path, monkeypatch):
+    """``v1.0.5+uotc.1`` is a version identity. It is not a Nous stable tag."""
+    from hermes_cli.fork_version import fork_tag_version, numeric_bundle_versions
+    from hermes_cli.update_channel import STABLE_TAG_RE, release_version, tag_kind
+
+    assert fork_tag_version("v1.0.5+uotc.1") == "1.0.5+uotc.1"
+    assert numeric_bundle_versions("1.0.5+uotc.1") == ("1.0.5", "1.0.5.1")
+    assert STABLE_TAG_RE.fullmatch("v1.0.5+uotc.1") is None
+    assert release_version("v1.0.5+uotc.1") is None
+    assert tag_kind("v1.0.5+uotc.1") is None
+
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    (repo / "tracked").write_text("release\n", encoding="utf-8")
+    _git(repo, "add", "tracked")
+    _git(repo, "commit", "-qm", "release")
+    _git(repo, "tag", "v1.0.5")
+    (repo / "tracked").write_text("fork\n", encoding="utf-8")
+    _git(repo, "commit", "-qam", "fork")
+    _git(repo, "tag", "v1.0.5+uotc.1")
+
+    monkeypatch.setattr("hermes_cli.version_info._resolve_stamp_file", lambda: None)
+    monkeypatch.setattr("hermes_cli.version_info._resolve_repo_dir", lambda: repo)
+    info = get_version_info()
+
+    assert info.derived_version == "1.0.5+uotc.1"
+    assert info.display_version == "1.0.5+uotc.1"
+
+
+def test_a_newer_stable_tag_beats_an_older_fork_tag(tmp_path, monkeypatch):
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    (repo / "tracked").write_text("fork\n", encoding="utf-8")
+    _git(repo, "add", "tracked")
+    _git(repo, "commit", "-qm", "fork")
+    _git(repo, "tag", "v1.0.5+uotc.1")
+    (repo / "tracked").write_text("upstream\n", encoding="utf-8")
+    _git(repo, "commit", "-qam", "upstream")
+    _git(repo, "tag", "v1.0.6")
+
+    monkeypatch.setattr("hermes_cli.version_info._resolve_stamp_file", lambda: None)
+    monkeypatch.setattr("hermes_cli.version_info._resolve_repo_dir", lambda: repo)
+    info = get_version_info()
+
+    assert info.base_version == "1.0.6"
+    assert info.distance == 0
+
+
+def test_declared_versions_match_the_fork_version_file():
+    from hermes_cli.fork_version import FORK_VERSION_RE
+
+    repo = Path(__file__).resolve().parents[2]
+    pinned = (repo / "hermes_cli" / "FORK_VERSION").read_text(encoding="utf-8").strip()
+    project = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))
+    desktop = json.loads((repo / "apps" / "desktop" / "package.json").read_text(encoding="utf-8"))
+    lock = (repo / "uv.lock").read_text(encoding="utf-8")
+
+    assert FORK_VERSION_RE.fullmatch(pinned)
+    assert project["project"]["version"] == pinned
+    assert desktop["version"] == pinned
+    assert f'name = "hermes-agent"\nversion = "{pinned}"' in lock
