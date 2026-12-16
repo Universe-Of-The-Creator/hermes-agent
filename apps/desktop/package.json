@@ -2,7 +2,7 @@
   "name": "hermes",
   "productName": "Hermes",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.5+uotc.1",
   "description": "Native desktop shell for Hermes Agent.",
   "author": "Nous Research",
   "repository": {
@@ -202,7 +202,7 @@
     "remark-parse": "11.0.0",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "vite": "8.3.4",
+    "vite": "8.3.7",
     "vitest": "4.1.12",
     "wait-on": "9.5.1",
     "ws": "8.23.0"

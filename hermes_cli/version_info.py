@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
+from hermes_cli.fork_version import merged_release_versions, read_repo_fork_version, version_sort_key
 from hermes_cli.steward import UPDATE_MECHANISMS
 from hermes_cli.update_channel import STABLE_TAG_RE
 from hermes_cli._startup_fast import project_root_str
@@ -217,6 +218,26 @@ def _stamp_version_info() -> VersionInfo | None:
 # --- Git provenance (source/dev installs) -----------------------------------
 
 
+def _release_from_tags(repo_dir: Path, tags: str | None) -> tuple[str, int | None, bool] | None:
+    """``(base, distance, exact)`` from the fork file or merged release tags.
+
+    ``exact`` means the string is the version to show: a fork build
+    (``1.0.5+uotc.1``) must not grow a second ``+<distance>``. None when
+    neither the file nor a release tag is present, so the caller can try CalVer.
+    """
+    pinned = read_repo_fork_version(repo_dir)
+    if pinned:
+        return pinned, 0, True
+    releases = merged_release_versions(tags, STABLE_TAG_RE.fullmatch)
+    if not releases:
+        return None
+    base_version = max(releases, key=version_sort_key)
+    if "+" in base_version:
+        return base_version, 0, True
+    distance = _parse_nonnegative(_run_git(repo_dir, "rev-list", "--count", f"v{base_version}..HEAD"))
+    return base_version, distance, False
+
+
 def _git_version_info(repo_dir: Path, *, include_untracked: bool = False) -> VersionInfo:
     from concurrent.futures import ThreadPoolExecutor
 
@@ -254,22 +275,16 @@ def _git_version_info(repo_dir: Path, *, include_untracked: bool = False) -> Ver
     commit_date_raw = head_lines[2] if len(head_lines) >= 3 else None
     commit_date: int | None = int(commit_date_raw) if commit_date_raw and commit_date_raw.isdigit() else None
 
-    releases = [
-        tag[1:]
-        for tag in (tags or "").splitlines()
-        if STABLE_TAG_RE.fullmatch(tag)
-    ]
-    base_version = (
-        max(releases, key=lambda value: tuple(int(part) for part in value.split(".")))
-        if releases else "unknown"
-    )
-    distance = _parse_nonnegative(
-        _run_git(repo_dir, "rev-list", "--count", f"v{base_version}..HEAD")
-    ) if releases else None
-    if not releases:
+    chosen = _release_from_tags(repo_dir, tags)
+    if chosen is None:
         base_version, distance = _calver_release_version(repo_dir) or ("unknown", None)
+        exact = False
+    else:
+        base_version, distance, exact = chosen
     if base_version == "unknown" and short_commit:
         display_version = f"git.{short_commit}{'.dirty' if dirty else ''}"
+    elif exact:
+        display_version = base_version
     else:
         display_version = _derived_version(base_version, distance, dirty, short_commit)
 

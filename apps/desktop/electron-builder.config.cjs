@@ -348,6 +348,24 @@ module.exports = {
   }
 }
 
+// Fork builds keep SemVer build metadata (`1.0.5+uotc.1`, hermes_cli/FORK_VERSION)
+// in package.json so Electron's getVersion() matches `hermes --version`. Apple
+// CFBundleShortVersionString / CFBundleVersion and the Windows file version
+// reject `+`, so those fields get the numeric forms (1.0.5 and 1.0.5.1).
+// A channel build overwrites both just below.
+const forkMeta = /^(?<core>(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))\+uotc\.(?<seq>[1-9]\d*)$/.exec(
+  require('./package.json').version
+)
+if (forkMeta?.groups && !channelRequest) {
+  const shortVersion = forkMeta.groups.core
+  const fileVersion = `${shortVersion}.${forkMeta.groups.seq}`
+  Object.assign(module.exports, { buildVersion: fileVersion })
+  Object.assign(module.exports.mac, {
+    bundleShortVersion: shortVersion,
+    bundleVersion: fileVersion
+  })
+}
+
 if (channelRequest) {
   Object.assign(module.exports, { buildVersion: channelRequest.version })
   Object.assign(module.exports.extraMetadata, {
