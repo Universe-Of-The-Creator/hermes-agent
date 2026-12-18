@@ -2078,7 +2078,7 @@ wheels = [
 
 [[package]]
 name = "hermes-agent"
-version = "1.0.5+uotc.1"
+version = "1.0.5+uotc.2"
 source = { editable = "." }
 default-groups = []
 dependencies = [

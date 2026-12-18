@@ -2,7 +2,7 @@
   "name": "hermes",
   "productName": "Hermes",
   "private": true,
-  "version": "1.0.5+uotc.1",
+  "version": "1.0.5+uotc.2",
   "description": "Native desktop shell for Hermes Agent.",
   "author": "Nous Research",
   "repository": {
