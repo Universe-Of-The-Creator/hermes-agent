@@ -69,31 +69,31 @@
     "cua-driver": {
       "artifacts": {
         "darwin-arm64": {
-          "sha256": "19e5e652db83cc0324e7a3898ee875b87b265ad7e1c09fd862ef78869480f61d",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-darwin-universal.tar.gz"
+          "sha256": "75152a94d69f0fd3577aeb0c49049e4912af0e5e59c4976cddede0938c7f6bbb",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-darwin-universal.tar.gz"
         },
         "darwin-x64": {
-          "sha256": "19e5e652db83cc0324e7a3898ee875b87b265ad7e1c09fd862ef78869480f61d",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-darwin-universal.tar.gz"
+          "sha256": "75152a94d69f0fd3577aeb0c49049e4912af0e5e59c4976cddede0938c7f6bbb",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-darwin-universal.tar.gz"
         },
         "linux-arm64": {
-          "sha256": "5c7d0a36c0e368fb2847f226ca1435c60bfb79ac3968d9b08a94d82c97da880a",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-linux-arm64-binary.tar.gz"
+          "sha256": "643bdd302a45a47abc7f9d92376060f39f977ecb6d10c05c50cd0547eb263f18",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-linux-arm64-binary.tar.gz"
         },
         "linux-x64": {
-          "sha256": "55c99ec4177170b1a440a5efd41e55bacae1e9fe257c96dcd9e5b81ef9085036",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-linux-x86_64-binary.tar.gz"
+          "sha256": "51961012e8789e25049085e0c2190c6d2ebda5eef2b8215e4260cb7a99c020fc",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-linux-x86_64-binary.tar.gz"
         },
         "win32-arm64": {
-          "sha256": "73e0a7daae34b81a15aa16d3827cb44b975254130906f99dfcd49ea4c518d40c",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-windows-arm64-binary.zip"
+          "sha256": "7c56a0191809dc0ad43db84d7d2d4c77151236d3025cbcd9d549cd47d91e2b44",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-windows-arm64-binary.zip"
         },
         "win32-x64": {
-          "sha256": "788178cbdcce4de0121f6d04ef6cb5e9d512503371e60a70563aa6f69cdd50af",
-          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.52.0/cua-driver-rs-0.52.0-windows-x86_64-binary.zip"
+          "sha256": "be2aee04a0cb2b9167910f1a34e5a42c7d01d6493dd3123de315cd63ad0899a4",
+          "url": "https://github.com/trycua/cua/releases/download/cua-driver-rs-v0.76.3/cua-driver-rs-0.76.3-windows-x86_64-binary.zip"
         }
       },
-      "version": "0.52.0"
+      "version": "0.76.3"
     },
     "dmgbuild": {
       "artifacts": {
@@ -547,8 +547,8 @@
           "url": "https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.xz"
         },
         "linux-arm64-bionic": {
-          "sha256": "c4ed13b900268d643516456a2ee1b91d7b61963a0027f9de61a94d356c7b98da",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.15.0-1_aarch64.deb"
+          "sha256": "bd130fc00e08c570b8e4f0041b884fc949e359ce259981417a954588e27f94c5",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.15.1_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "8c2b01a7788b44b3eeaa064af4aecfde1462ef5ce527eb4837ffc2ec45dcb712",
@@ -680,43 +680,43 @@
     "python": {
       "artifacts": {
         "darwin-arm64": {
-          "sha256": "a1dc7f402ad6c4939b080bf2d63ba9cd2b1a47d33d21402cec1f97c58a5d89f6",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-aarch64-apple-darwin-install_only.tar.gz"
+          "sha256": "1484d8e95022ead98930a7adb668a33f318c23e99ac148b416d8b9c31f37fcd9",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-apple-darwin-install_only.tar.gz"
         },
         "darwin-x64": {
-          "sha256": "067abf4b71995b7f00f86039caffad7e6cdf7589ab30d70a08aecde139b218bd",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-x86_64-apple-darwin-install_only.tar.gz"
+          "sha256": "addf05290dabf0e21a07d7e623529e5beda6df65d1e7b8d3118a04e5862be4c4",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-apple-darwin-install_only.tar.gz"
         },
         "linux-arm64": {
-          "sha256": "5416bb5c6e1cb853ef869b20773c46a42ae5b89c32b3d5290b2b897d908311b1",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-aarch64-unknown-linux-gnu-install_only.tar.gz"
+          "sha256": "5426f31ae33f3ace9fed4fea4a381ba8d2592792778933de9e44ca20e2a1805c",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-unknown-linux-gnu-install_only.tar.gz"
         },
         "linux-arm64-bionic": {
-          "sha256": "ecf63afa6691dd41f7438caa6ca1aea3ec1e45b385c22ef8c2f8d54a074300b8",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.10-3_aarch64.deb"
+          "sha256": "d04ae745668ec828ac98aa2761111dc98e3cb7d879a4d1cb13ef0d80022dc1a4",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.11_aarch64.deb"
         },
         "linux-arm64-musl": {
-          "sha256": "fb1d45cfb5511abfe62ba2ea3f9888bb35950d2b6bee9f257630b6282fa0ca73",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-aarch64-unknown-linux-musl-install_only.tar.gz"
+          "sha256": "ed48a504a0c4ae1b21494241477c3986744f1260912239980108dba33a84c43b",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-unknown-linux-musl-install_only.tar.gz"
         },
         "linux-x64": {
-          "sha256": "f6950575f0de7fd0ef59a93842fbaa104d1261b72c5264e03ca36bd5ffb08b09",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-x86_64-unknown-linux-gnu-install_only.tar.gz"
+          "sha256": "a4077fcbc4043af06bde0e6739bacc660dcbacb52d39d0f69287031f6113d018",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-unknown-linux-gnu-install_only.tar.gz"
         },
         "linux-x64-musl": {
-          "sha256": "b9716cedd3f4ccd8c27267a9d4942dfa16286e088ec9424d6fb896c64fb304a7",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-x86_64-unknown-linux-musl-install_only.tar.gz"
+          "sha256": "cc90615e281b504769bb75513f70ef9be199a5bfe66abd21300475c7ddf255f5",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-unknown-linux-musl-install_only.tar.gz"
         },
         "win32-arm64": {
-          "sha256": "ca97f606df150dedfc764afa338b9fef856d8e8e7a129c437a11e299f2f26305",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-aarch64-pc-windows-msvc-install_only.tar.gz"
+          "sha256": "8f505d6ca82f9bc283618d0fc59978c6f0f3b3f7251f2e5ac30b6bc039c7b65f",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-aarch64-pc-windows-msvc-install_only.tar.gz"
         },
         "win32-x64": {
-          "sha256": "521fdd74ef79bf764ac0c58ab1873bfb1953b9605e6c4f6f4253122970876dfa",
-          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.14.11+20261211-x86_64-pc-windows-msvc-install_only.tar.gz"
+          "sha256": "39653187e85c3a2adb2367e20129da5f8a643625ff2d4b39296d865d9ce088e9",
+          "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.14.11+20261215-x86_64-pc-windows-msvc-install_only.tar.gz"
         }
       },
-      "version": "3.14.11+20261211"
+      "version": "3.14.11+20261215"
     },
     "ripgrep": {
       "artifacts": {
