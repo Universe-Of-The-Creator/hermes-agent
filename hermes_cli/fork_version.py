@@ -68,7 +68,7 @@ def read_repo_fork_version(repo_dir: Path) -> str | None:
     """The checkout's ``hermes_cli/FORK_VERSION`` when it names a fork build, else None."""
     path = Path(repo_dir) / "hermes_cli" / _FORK_VERSION_NAME
     try:
-        text = path.read_text(encoding="utf-8").strip()
+        text = path.read_text(encoding="utf-8-sig").strip()
     except OSError:
         return None
     return text if FORK_VERSION_RE.fullmatch(text) else None
