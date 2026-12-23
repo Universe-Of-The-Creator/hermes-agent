@@ -316,11 +316,11 @@ def _release_from_tags(
     """``(base, distance, exact)`` from the fork file or merged release tags.
 
     ``exact`` means the string is the version to show: a fork build
-    (``1.0.8+uotc.1``) must not grow a second ``+<distance>``. None when
+    (``1.1.0+uotc.1``) must not grow a second ``+<distance>``. None when
     neither the file nor a release tag is present, so the caller can try CalVer.
     Stable releases come from upstream's ``_merged_release`` walk; fork tags
-    are layered on with ``version_sort_key`` so ``1.0.8+uotc.1`` beats
-    ``1.0.8`` and a newer stable tag still beats an older fork tag.
+    are layered on with ``version_sort_key`` so ``1.1.0+uotc.1`` beats
+    ``1.1.0`` and a newer stable tag still beats an older fork tag.
     """
     pinned = read_repo_fork_version(repo_dir)
     if pinned:

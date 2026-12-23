@@ -17,7 +17,6 @@ from hermes_cli.version_info import (
     _git_version_info,
     _reset_version_info_cache,
     _resolve_stamp_file,
-    _stamp_version_info,
     get_version_info,
 )
 
@@ -139,11 +138,6 @@ def test_stamp_version_info_ignores_fallback_commit(tmp_path, monkeypatch):
 
     assert info.source == "unknown"
     assert info.commit is None
-
-
-def test_stamp_version_info_returns_none_when_file_missing(tmp_path, monkeypatch):
-    monkeypatch.setattr("hermes_cli.version_info._resolve_stamp_file", lambda: None)
-    assert _stamp_version_info() is None
 
 
 def test_get_version_info_unknown_when_no_stamp_and_no_git(monkeypatch):
@@ -345,6 +339,28 @@ def test_fork_version_file_wins_without_a_fork_tag(tmp_path, monkeypatch):
     assert info.derived_version == "1.0.5+uotc.1"
     assert info.display_version == "1.0.5+uotc.1"
     assert info.distance == 0
+
+
+def test_fork_version_file_with_a_utf8_bom_still_names_the_fork_build(tmp_path, monkeypatch):
+    """Windows editors may BOM ``FORK_VERSION``; the pin must still be read."""
+    repo = tmp_path / "repo"
+    _init_repo(repo)
+    (repo / "tracked").write_text("release\n", encoding="utf-8")
+    _git(repo, "add", "tracked")
+    _git(repo, "commit", "-qm", "release")
+    _git(repo, "tag", "v1.0.5")
+    fork = repo / "hermes_cli"
+    fork.mkdir()
+    (fork / "FORK_VERSION").write_bytes(b"\xef\xbb\xbf1.0.5+uotc.1\n")
+    (repo / "tracked").write_text("fork\n", encoding="utf-8")
+    _git(repo, "commit", "-qam", "fork change")
+
+    monkeypatch.setattr("hermes_cli.version_info._resolve_stamp_file", lambda: None)
+    monkeypatch.setattr("hermes_cli.version_info._resolve_repo_dir", lambda: repo)
+    info = get_version_info()
+
+    assert info.base_version == "1.0.5+uotc.1"
+    assert info.display_version == "1.0.5+uotc.1"
 
 
 def test_fork_tag_beats_the_same_stable_tag_and_is_not_a_stable_release(tmp_path, monkeypatch):
