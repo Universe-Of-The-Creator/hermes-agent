@@ -316,11 +316,11 @@ def _release_from_tags(
     """``(base, distance, exact)`` from the fork file or merged release tags.
 
     ``exact`` means the string is the version to show: a fork build
-    (``1.1.1+uotc.1``) must not grow a second ``+<distance>``. None when
+    (``1.1.2+uotc.1``) must not grow a second ``+<distance>``. None when
     neither the file nor a release tag is present, so the caller can try CalVer.
     Stable releases come from upstream's ``_merged_release`` walk; fork tags
-    are layered on with ``version_sort_key`` so ``1.1.1+uotc.1`` beats
-    ``1.1.1`` and a newer stable tag still beats an older fork tag.
+    are layered on with ``version_sort_key`` so ``1.1.2+uotc.1`` beats
+    ``1.1.2`` and a newer stable tag still beats an older fork tag.
     """
     pinned = read_repo_fork_version(repo_dir)
     if pinned:
@@ -506,6 +506,13 @@ def get_code_identity(refresh: bool = False) -> dict:
         "source": info.source,
         "commit_date": info.commit_date,
     }
+
+
+def code_sha() -> str | None:
+    """``get_code_identity()["sha"]`` alone, for one git call: the resolved identity's commit, else
+    :func:`installed_commit_sha`. Caches nothing, so a later full read still resolves every field."""
+    info = _cached_version_info
+    return info.commit if info is not None else installed_commit_sha()
 
 
 def read_checkout_sha() -> str | None:
