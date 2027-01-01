@@ -24,7 +24,7 @@ from agent.i18n import t
 from gateway.chat_mute import any_mutes, clear_chat_mute, event_muted, format_remaining, parse_mute_duration, set_chat_mute
 from gateway.config import HomeChannel, Platform, PlatformConfig, persist_home_channel
 from gateway.platforms.base import BasePlatformAdapter, EphemeralReply, is_schedule_kind
-from gateway.platforms.event import MessageEvent
+from gateway.platforms.event import MessageEvent, TextReply
 from gateway.session import AsyncSessionStore, is_single_principal_session
 from gateway.session_detached import chat_running_key
 from gateway.session_transcript import TranscriptReadError

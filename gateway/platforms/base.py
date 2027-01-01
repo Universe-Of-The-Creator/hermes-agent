@@ -442,7 +442,7 @@ from gateway.platforms.base_exec_approval import (  # approval_kind(_scope) / is
 from gateway.platforms.base_streaming_tts import (
     AudioFormat, StreamingTTSHandle, streaming_tts_should_skip_whole_file, streaming_tts_turn_key)
 from agent.secret_scope import is_multiplex_active
-from gateway.platforms.event import MessageEvent, MessageType, ProcessingOutcome, TextBatchKey, abandon_processing, closing_turn, shared_sender_suffix, text_batch_slot
+from gateway.platforms.event import MessageEvent, MessageType, ProcessingOutcome, TextBatchKey, TextReply, abandon_processing, closing_turn, shared_sender_suffix, text_batch_slot
 from gateway.warning_notifications import diagnostic_wake_muted
 from hermes_cli.observability.shared_metrics_gateway import records_delivery, stop_reply_clock
 from hermes_cli.home_data_layout import CREDENTIAL_STORE_DIRS, HOME_ENV_FILES, PROXY_TOKEN_FILE, SECRET_CACHE_STORES
@@ -4142,6 +4142,8 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                                         *, is_ephemeral_response: bool, cleanup=None) -> _ExtractedResponse:
         """Split MEDIA tags, URLs, then bare paths (except ephemeral notices). Only bare paths
         dedup against history; recover text if extraction leaves nothing to send."""
+        if isinstance(response, TextReply):
+            return _ExtractedResponse(str(response), [], [], [], force_document_attachments=False, pre_extract=response)
         force_document = "[[as_document]]" in response
         pre_extract = response
         # Rebind the routed profile for Docker translation and bare-path validation (#109024).

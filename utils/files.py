@@ -28,6 +28,28 @@ if os.name != "nt":
 logger = logging.getLogger("utils")
 
 
+class NotRegularFileError(OSError):
+    """The path names a FIFO, socket or device, not a regular file."""
+
+
+def read_regular_bytes(path: str | Path) -> bytes:
+    """The bytes of ``path``, refusing (:class:`NotRegularFileError`) anything that is not a regular
+    file. Opened with ``O_NONBLOCK`` and judged by ``fstat`` on that descriptor, so a named pipe
+    returns at once instead of waiting for a writer, and a link to ``/dev/zero`` is refused before
+    a read that would never end. For files Hermes discovers by name in user-controlled trees
+    (``SKILL.md``, ``plugin.yaml``), where one such entry hung every listing and prompt build."""
+    with open(path, "rb", opener=lambda p, flags: os.open(p, flags | getattr(os, "O_NONBLOCK", 0))) as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            raise NotRegularFileError(errno.EINVAL, "not a regular file", str(path))
+        return f.read()
+
+
+def read_regular_text(path: str | Path, *, encoding: str = "utf-8-sig", errors: str = "strict") -> str:
+    """:func:`read_regular_bytes` as ``Path.read_text`` returns it: decoded (``utf-8-sig`` drops a
+    Notepad BOM) with CRLF and CR read as ``\\n``."""
+    return read_regular_bytes(path).decode(encoding, errors).replace("\r\n", "\n").replace("\r", "\n")
+
+
 def file_signature(st: os.stat_result) -> tuple[int, int, int, int]:
     """Change-detection key for a stat result: ``(st_mtime_ns, st_size, st_ino, st_ctime_ns)``.
 
