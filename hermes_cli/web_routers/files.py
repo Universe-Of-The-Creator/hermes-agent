@@ -493,11 +493,10 @@ def _chat_image_dir(home: Path) -> Path:
 def _is_host_file(path: str, profile: Optional[str]) -> bool:
     """Whether *path* is a file the profile keeps on this host even when its workspace is an SSH
     machine, read back to be previewed and sent: a browser paste or gateway media in its image,
-    audio, video, document or screenshot cache, a file ``file.attach`` staged in its attachments
-    folder, a retained native input (``<native_inputs_root>/<sha256>/<name>``), or a file the
-    browser's picker staged in its uploads folder. Only a file directly in one of those folders (or
-    exactly one level under a sha256 directory of the native inputs store) counts, after resolving
-    symlinks and ``..``, so an SSH profile reads no other host file here.
+    audio, video, document or screenshot cache, or a file the browser's picker staged in its
+    uploads folder. Only a file directly in one of those folders counts, after resolving symlinks
+    and ``..``, so an SSH profile reads no other host file here. Sent copies stay on
+    ``_is_sent_copy``: they choose the host for an SSH read and do not lift a locked files root.
     A ``file:`` URL counts by the native path it names, decoded once as ``_fs_path`` decodes it."""
     if path.lower().startswith("file:"):
         try:
@@ -510,18 +509,14 @@ def _is_host_file(path: str, profile: Optional[str]) -> bool:
         target = Path(path).resolve(strict=True)
     except (OSError, RuntimeError, ValueError):  # ValueError: a decoded NUL (``%00``)
         return False  # not on this host: the workspace's to answer
-    from gateway.session_ingress_media import native_inputs_root
     from hermes_cli.home_layout import HomeLayout
 
     with _config_profile_scope(profile):
         home = get_hermes_home()
-        folders = (*HomeLayout.for_home(home).media_cache_dirs(), home / "attachments")
-        # Same identity rule as agent.image_replay._retained_data_url.
-        if target.parent.parent == native_inputs_root() and re.fullmatch(r"[0-9a-f]{64}", target.parent.name):
-            return True
-    for folder in folders:
+        caches = HomeLayout.for_home(home).media_cache_dirs()
+    for cache in caches:
         try:
-            if target.parent == folder.resolve(strict=True):
+            if target.parent == cache.resolve(strict=True):
                 return True
         except (OSError, RuntimeError):
             pass

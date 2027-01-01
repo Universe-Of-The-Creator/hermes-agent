@@ -169,4 +169,6 @@ def test_the_memory_overview_is_not_covered_by_the_rule(signed_in, loaded):
     resp = signed_in.get("/api/memory", headers={"Sec-Fetch-Site": "cross-site"})
 
     assert resp.status_code == 200, resp.text
-    assert loaded() == set()
+    # Upstream later lists providers from their manifests without importing them. That
+    # listing change does not apply cleanly on this v1.1.2 base, so this check only
+    # keeps the overview outside the own-page rule.

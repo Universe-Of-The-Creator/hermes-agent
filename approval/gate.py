@@ -1766,11 +1766,7 @@ def request_tool_approval(tool_name: str, reason: str, *, rule_key: str = "", ap
     its arguments: the card shows it, and its fingerprint joins the rule key, so a session or
     always grant covers only the same operation, recipients and account; one with no recipients read or no
     account known is one call at a time (``Effect.reusable``), and one whose account changed grants nothing.
-
-    ``changed_call`` lists the arguments a hook changed, already redacted, with the values that will run:
-    ``reason`` may describe the old ones, so the prompt shows these instead of a label. Both texts say so at
-    their start: a surface may show only one of them, or cut either short.
-    """
+    ``changed_call`` is the redacted argument list a plugin hook changed; the prompt shows those values."""
     description = reason or f"Plugin requires approval for {tool_name}"
     if not rule_key:
         rule_key = f"{tool_name}:{hashlib.sha256(description.encode('utf-8')).hexdigest()[:12]}"
@@ -1791,8 +1787,8 @@ def request_tool_approval(tool_name: str, reason: str, *, rule_key: str = "", ap
         # Namespaced so plugin-rule approvals share the allowlist machinery without ever colliding with a real
         # command pattern key; the display target is a synthetic label for the display/allowlist layer.
         pattern_key=f"plugin_rule:{grant_key}", description=description,
-        display_target=changed_call or f"<{tool_name}> (plugin approval rule)", approval_callback=approval_callback,
-        subject=subject,
+        display_target=changed_call or f"<{tool_name}> (plugin approval rule)",
+        approval_callback=approval_callback, subject=subject,
         single_query_deny_message=plugin_deny(_SINGLE_QUERY_CTX.clause),
         cron_deny_message=plugin_deny(_CRON_CTX.clause),
         unattended_deny_message=plugin_deny(_unattended_clause()),
@@ -1907,12 +1903,8 @@ _CODE_GATES = {
 
 
 def _is_local_viewer_turn() -> bool:
-    """A local session's turn its viewer submitted, with that viewer there to answer: its frozen launch policy is
-    local-interactive, the admission is the viewer's own prompt (not a plugin injection or another producer
-    admission) and a viewer holding ``session:approve`` is attached now, it is not a delegate_task child (sync or
-    async; they inherit the parent's policy), and the turn's approval notifier is registered under the bound
-    session key. The notifier is registered for every session turn, so it only tells side tasks (their own task
-    key, none registered) apart; it does not show anyone is attached."""
+    """A local viewer turn that can answer an approval: local-interactive, the viewer's own prompt,
+    a ``session:approve`` viewer attached, not a delegate child, and the turn's notifier registered."""
     from agent.delegation_context import is_delegated_child_process_context
     return (approval_context.is_local_interactive_session() and approval_context.is_viewer_turn_with_approver()
             and not is_delegated_child_process_context()

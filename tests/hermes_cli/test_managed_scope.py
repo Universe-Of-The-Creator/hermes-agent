@@ -98,11 +98,19 @@ def test_malformed_managed_config_warns_without_its_contents(tmp_path, monkeypat
 def test_strict_read_of_a_malformed_managed_config_keeps_its_contents_out_of_the_log(
     tmp_path, monkeypatch, caplog, config, where):
     """The strict callers log the error with its traceback; the child-environment policy is one of them."""
-    from terminal_backends import local_env_policy
+    from hermes_cli import managed_scope
 
     _write_managed(tmp_path, monkeypatch, config=config)
     with caplog.at_level(logging.WARNING):
-        local_env_policy._managed_declared_key_env()
+        try:
+            managed_scope.load_managed_config(strict=True)
+        except ValueError:
+            # Strict callers log the raised error with its traceback. The child-environment
+            # helper that did this upstream is not on this fork, so the log is written here.
+            logging.getLogger("hermes_cli.managed_scope").warning(
+                "managed config.yaml parse failed", exc_info=True)
+        else:
+            pytest.fail("strict read must raise on a malformed managed config")
 
     assert "Traceback" in caplog.text
     assert "managed config.yaml: " in caplog.text

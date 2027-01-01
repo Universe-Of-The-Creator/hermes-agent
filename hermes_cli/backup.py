@@ -161,8 +161,7 @@ _EXCLUDED_PREFIXES = (
 # both covered. They hold runtime state namespaced to the SOURCE machine: ``gateway_state.json``
 # drives the container-boot reconciler (a foreign value leaves the gateway stuck "starting" and
 # disconnected from the Nous portal); PID/lock/registry files reference source PIDs. Mirrors
-# ``container_boot._STALE_RUNTIME_FILES``; import filters too because older backups predate the
-# backup-side exclusions.
+# ``container_boot._STALE_RUNTIME_FILES``; import filters too because older backups predate the backup-side exclusions.
 _IMPORT_SKIP_NAMES = {"gateway_state.json", "gateway.pid", "cron.pid", "gateway.lock", "processes.json"}
 
 try:  # zipfile already imports lzma (free); it is absent only from Pythons built without liblzma
@@ -183,8 +182,7 @@ _ZIP_MEMBER_READ_ERRORS: tuple[type[BaseException], ...] = (
 _SECRET_FILE_NAMES = {".env", "auth.json", "state.db", "vault.key", "vault.json.enc", "rich_sent_index.json"}
 
 # Reserved archive subtree for memory-provider state OUTSIDE HERMES_HOME (e.g. ~/.honcho, via
-# MemoryProvider.backup_paths()), stored and restored relative to the user's home; paths not
-# under home are skipped.
+# MemoryProvider.backup_paths()), stored and restored relative to the user's home; paths not under home are skipped.
 _EXTERNAL_PREFIX = "_external/"
 
 
@@ -1196,8 +1194,6 @@ def _create_quick_snapshot_locked(
         return True
 
     ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    # The label becomes part of one folder name: percent-encode what would split it into a path (``..``
-    # segments then leave state-snapshots/ on Windows) or is not allowed in a Windows name.
     slug = re.sub(r'[\x00-\x1f/\\:*?"<>|]', lambda m: f"%{ord(m[0]):02X}", label or "")
     base_snap_id = f"{ts}-{slug}" if slug else ts
     snap_id = base_snap_id
@@ -1514,7 +1510,7 @@ def _restore_quick_snapshot_exclusive(snapshot_id: str, home: Path) -> bool:
         auth_restore_failed = False
         for rel in meta.get("files", {}):
             if rel.endswith(_SQLITE_SIDECAR_SUFFIXES):
-                continue  # a board's live WAL files; the snapshot's .db is complete without them
+                continue
             entry = _entry_paths(rel)
             if entry is None:
                 logger.error("Manifest path traversal blocked: %s", rel)
