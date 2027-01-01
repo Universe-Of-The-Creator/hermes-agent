@@ -188,7 +188,7 @@ Pinned or noninteractive installations can disable passive CLI version and banne
 hermes config set updates.check false
 ```
 
-This suppresses both cached update notices and passive update-check network requests. The default is `true`. Explicit `hermes update --check` and `hermes update` still work; this setting does not control the Desktop application's updater.
+This suppresses both cached update notices and passive update-check network requests. The default is `false`. Set `updates.check` to `true` to restore passive checks. Explicit `hermes update --check` and `hermes update` still work; this setting does not control the Desktop application's updater.
 
 ### What happens during an update
 

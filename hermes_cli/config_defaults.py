@@ -1632,9 +1632,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Plugin update-check cadence, hours (gateway tick; 0 disables checks AND auto_apply below).
         # auto_apply applies what it finds; `hermes plugins update <name>` applies one now (same scan gate).
         "auto_update_check_hours": 24,
-        # Unattended apply, on by default (off: `hermes plugins auto-update off` / Desktop's Plugins
+        # Unattended apply, off by default (on: `hermes plugins auto-update on` / Desktop's Plugins
         # tab). Same scan/consent pipeline as the manual update; anything needing consent is skipped.
-        "auto_apply": True,
+        "auto_apply": False,
         # Characters all plugin system-prompt sections share. 0 = what a file such as AGENTS.md gets.
         "system_prompt_sections_max_chars": 0,
         # Where third-party Python plugins run. in_process: imported into Hermes (default).
@@ -1703,7 +1703,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "acked_advisories": [],
         # Lazy-install opt-in backend packages from PyPI when a backend that needs them is first
         # enabled (e.g. `elevenlabs`). False = explicit pip installs only (air-gapped setups).
-        "allow_lazy_installs": True,
+        "allow_lazy_installs": False,
         "require_https_downloads": False,  # True: PM refuses a plain-http npm mirror, even pinned
     },
 
@@ -1982,7 +1982,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "network": {
         # Force IPv4. With broken/unreachable IPv6, Python tries AAAA first and hangs for the full
         # TCP timeout before falling back. True skips IPv6 entirely.
-        "force_ipv4": False,
+        "force_ipv4": True,
     },
     # Gateway monitoring: service health + redacted operational diagnostics exported over OTLP to an
     # operator endpoint (OTEL Collector, DataDog, ...). Content-free by construction: no prompts,
@@ -2258,7 +2258,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
     "updates": {
         # Passive version/banner checks only; explicit `hermes update --check` remains enabled.
-        "check": True,
+        "check": False,
         # Pre-update backup. quick = snapshot small critical state (pairing JSONs, cron jobs,
         # config.yaml, .env, auth.json, profile DBs) into <HERMES_HOME>/state-snapshots/, skipping
         # files >1 GiB; restore via ``/snapshot``. full = quick PLUS a ``hermes backup`` zip in
