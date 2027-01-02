@@ -14,6 +14,7 @@ import {
   migratePreviewSigninsForProfile,
   parseExportVerdict,
   PreviewSigninsRecord,
+  registerPreviewSigninsIpc,
   runSigninExport,
   syncPreviewSignins
 } from './preview-signins'
