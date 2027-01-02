@@ -4,6 +4,7 @@ script facts ``hermes hooks`` reports."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -39,6 +40,9 @@ _allowlist_write_lock = threading.Lock()
 
 _process_accept = False
 
+# (allowlist path, event, command, reason) of changed scripts already warned about in this process.
+_change_logged: set[tuple[str, str, str, str]] = set()
+
 
 def _entry_matches(e: Any, event: Optional[str], command: str) -> bool:
     return isinstance(e, dict) and (event is None or e.get("event") == event) and e.get("command") == command
@@ -57,11 +61,13 @@ def _consented(spec: ShellHookSpec, accept: bool, allowed: set[tuple[str, str]],
     """Allowlisted, or approved now (opt-in, or a TTY prompt when ``prompt``; recorded); ``allowed``
     caches one read."""
     pair = (spec.event, spec.command)
-    if pair in allowed:
-        return True
+    changed = (script_change_since_approval(allowlist_entry_for(*pair), spec.command)
+                if pair in allowed and prompt else None)
+    if pair in allowed and not changed:
+        return True  # a changed script elsewhere stays registered; its callback refuses to run it
     if not (accept or prompt):
         return False
-    if not _prompt_and_record(spec.event, spec.command, accept_hooks=accept, wakes=spec.async_rewake):
+    if not _prompt_and_record(spec.event, spec.command, accept_hooks=accept, wakes=spec.async_rewake, changed=changed):
         return False
     allowed.add(pair)
     return True
@@ -128,8 +134,10 @@ def _flock_unlock(lock_fh: Any) -> None:
         fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
 
 
-def _prompt_and_record(event: str, command: str, *, accept_hooks: bool, wakes: bool = False) -> bool:
-    """Approve an unseen ``(event, command)`` pair; True iff granted and recorded."""
+def _prompt_and_record(event: str, command: str, *, accept_hooks: bool, wakes: bool = False,
+                       changed: Optional[str] = None) -> bool:
+    """Approve an unseen ``(event, command)`` pair, or one whose script ``changed`` since its approval;
+    True iff granted and recorded."""
     if accept_hooks:
         record_approval(event, command)
         logger.info("shell hook auto-approved via --accept-hooks / env / config: %s -> %s", event, command)
@@ -137,8 +145,10 @@ def _prompt_and_record(event: str, command: str, *, accept_hooks: bool, wakes: b
     if not sys.stdin.isatty():
         return False
     from hermes_cli.cli_typeahead import ask_startup_question
+    header = (f"\n⚠ A shell hook you approved earlier changed ({changed}).\n\n" if changed else
+              "\n⚠ Hermes is about to register a shell hook that will run a\n  command on your behalf.\n\n")
     print(
-        f"\n⚠ Hermes is about to register a shell hook that will run a\n  command on your behalf.\n\n"
+        header +
         f"    Event:   {event}\n    Command: {command}\n"
         + ("    Mode:    async_rewake (runs in the background and can start\n"
            "             a new turn in this session when it exits 2)\n" if wakes else "")
@@ -155,7 +165,8 @@ def _prompt_and_record(event: str, command: str, *, accept_hooks: bool, wakes: b
 
 
 def record_approval(event: str, command: str) -> None:
-    entry = {"event": event, "command": command, "approved_at": _utc_now_iso(), "script_mtime_at_approval": script_mtime_iso(command)}
+    entry = {"event": event, "command": command, "approved_at": _utc_now_iso(),
+             "script_mtime_at_approval": script_mtime_iso(command), "script_hash_at_approval": script_content_hash(command)}
     with _locked_update_approvals() as data:
         data["approvals"] = [e for e in data.get("approvals", []) if not _entry_matches(e, event, command)] + [entry]
 
@@ -213,6 +224,75 @@ def script_mtime_iso(command: str) -> Optional[str]:
     except OSError:
         return None
     return None if mtime is None else datetime.fromtimestamp(mtime, tz=UTC).isoformat().replace("+00:00", "Z")
+
+
+def script_content_hash(command: str) -> Optional[str]:
+    """SHA-256 hex digest of the resolved script file, or ``None`` if
+    the script is missing or unreadable."""
+    path = _command_script_path(command)
+    if not path:
+        return None
+    try:
+        expanded = os.path.expanduser(path)
+        with open(expanded, "rb") as fh:
+            return hashlib.sha256(fh.read()).hexdigest()
+    except OSError:
+        return None
+
+
+def script_change_since_approval(entry: Optional[dict[str, Any]], command: str) -> Optional[str]:
+    """Why the script ``command`` runs no longer matches what ``entry`` approved, or ``None``. An entry
+    with no pinned hash (approved before pinning) counts as changed only when the mtime it recorded moved."""
+    if not isinstance(entry, dict):
+        return None
+    pinned = entry.get("script_hash_at_approval")
+    if not isinstance(pinned, str):
+        mtime_at, mtime_now = entry.get("script_mtime_at_approval"), script_mtime_iso(command)
+        moved = isinstance(mtime_at, str) and mtime_now is not None and mtime_now != mtime_at
+        return "script modified since approval" if moved else None
+    current = script_content_hash(command)
+    if current == pinned:
+        return None
+    return "script unreadable since approval" if current is None else "script content changed since approval"
+
+
+def _unapproved_change(spec: ShellHookSpec) -> Optional[str]:
+    """Fire-time check: the reason this hook's script is not the approved one, else ``None``. Consent held
+    without an allowlist entry (an opt-in, a launch's --accept-hooks) has no bytes to compare."""
+    entry = allowlist_entry_for(spec.event, spec.command)
+    if entry is None:
+        return None
+    reason = script_change_since_approval(entry, spec.command)
+    if reason is None:
+        if not isinstance(entry.get("script_hash_at_approval"), str):
+            _pin_hash(spec.event, spec.command)  # an approval from before pinning, unchanged since: pin it now
+        return None
+    if _opt_in_in_force():  # hooks_auto_accept / --accept-hooks approve every hook, the changed one too
+        record_approval(spec.event, spec.command)
+        return None
+    once = (str(allowlist_path()), spec.event, spec.command, reason)
+    if once not in _change_logged:
+        _change_logged.add(once)
+        logger.warning("shell hook %s -> %s: %s — not run until approved again (`hermes hooks doctor`; "
+                       "`hermes hooks revoke` then approve at a CLI prompt, or --accept-hooks).",
+                       spec.event, spec.command, reason)
+    return reason
+
+
+def _pin_hash(event: str, command: str) -> None:
+    digest = script_content_hash(command)
+    if digest is None:
+        return
+    with _locked_update_approvals() as data:
+        for e in data.get("approvals", []):
+            if _entry_matches(e, event, command) and not isinstance(e.get("script_hash_at_approval"), str):
+                e["script_hash_at_approval"] = digest
+
+
+def _opt_in_in_force() -> bool:
+    from hermes_cli.config import load_config  # lazy: avoids import cycle
+    cfg = load_config()
+    return _resolve_effective_accept(cfg if isinstance(cfg, dict) else {}, False)
 
 
 def script_is_executable(command: str) -> bool:

@@ -198,18 +198,21 @@ def list_memory_provider_names() -> list[str]:
     return sorted(names)
 
 
+def _listing_choice() -> _loader.PluginChoice:
+    from agent.memory_provider import CORE_MEMORY_PROVIDER_SENTINELS
+
+    return _loader.read_plugin_choice("memory", "provider", builtin=CORE_MEMORY_PROVIDER_SENTINELS)
+
+
 def discover_memory_providers() -> list[tuple[str, str, bool]]:
     """``[(name, description, is_available), ...]``; bundled wins on name collisions,
-    then user directories, then pip. A user provider that ``plugins.disabled`` lists is listed from
-    its manifest as not available without running its code; ``load_memory_provider`` refuses it too."""
-    choice = _loader.read_plugin_choice()
-    results = [
-        _loader.describe_without_import(name, child)
-        if not _is_bundled(child) and choice.is_disabled(child, name)
-        else (name, _loader.read_plugin_description(child),
-              _loader.probe_availability(lambda c=child: _load_provider_from_dir(c, register_skills=False)))
-        for name, child in _iter_provider_dirs()
-    ]
+    then user directories, then pip. A user, project or pip provider is loaded only when it is
+    turned on (``memory.provider`` or ``plugins.enabled`` names it, and ``plugins.disabled`` does
+    not); any other is listed from its manifest as not available."""
+    choice = _listing_choice()
+    dirs = _iter_provider_dirs()
+    results = _loader.list_category(
+        dirs, choice, _is_bundled, lambda child: _load_provider_from_dir(child, register_skills=False))
     seen = {name for name, _, _ in results}
     for entry_point in _iter_entry_points():
         if entry_point.name not in seen:
@@ -218,6 +221,15 @@ def discover_memory_providers() -> list[tuple[str, str, bool]]:
                 lambda ep=entry_point: _load_provider_from_entry_point(ep, register_skills=False)
             )))
     return results
+
+
+def memory_providers_not_turned_on() -> frozenset[str]:
+    """Directory providers the listing describes without loading them."""
+    choice = _listing_choice()
+    return frozenset(
+        name for name, child in _iter_provider_dirs()
+        if not _is_bundled(child) and not choice.allows_import(child, name)
+    )
 
 
 def load_memory_provider(name: str, *, register_skills: Optional[bool] = None,

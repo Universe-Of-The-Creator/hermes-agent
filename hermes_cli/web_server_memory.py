@@ -335,9 +335,11 @@ def _memory_provider_status(row: dict[str, Any], setup: dict[str, Any], configur
 def _discover_memory_provider_statuses() -> list[dict[str, Any]]:
     from hermes_cli.config import load_config
     discovered: dict[str, dict[str, Any]] = {}
+    not_loaded: frozenset[str] = frozenset()
     try:
-        from plugins.memory import discover_memory_providers
+        from plugins.memory import discover_memory_providers, memory_providers_not_turned_on
 
+        not_loaded = memory_providers_not_turned_on()
         for name, description, available in discover_memory_providers():
             discovered[str(name)] = {
                 "name": str(name),
@@ -361,6 +363,18 @@ def _discover_memory_provider_statuses() -> list[dict[str, Any]]:
     providers: list[dict[str, Any]] = []
     for name in sorted(discovered):
         row = discovered[name]
+        if name in not_loaded and not row["missing"]:
+            providers.append({
+                "name": name,
+                "description": row["description"],
+                "available": False,
+                "configured": False,
+                "status": "needs_config",
+                "setup": {"pip_dependencies": [], "python_dependencies_declared": True,
+                          "external_dependencies": [], "required_env": [], "dependencies_installed": True},
+                "not_loaded": True,
+            })
+            continue
         missing = row["missing"]
         provider = None if missing else _load_memory_provider(name)
         setup = _memory_provider_setup_info(name)

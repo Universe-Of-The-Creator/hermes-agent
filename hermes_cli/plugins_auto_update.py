@@ -1,4 +1,4 @@
-"""Unattended plugin updates shared by every surface: the ``plugins.auto_apply`` switch (default on), the
+"""Unattended plugin updates shared by every surface: the ``plugins.auto_apply`` switch (default off), the
 one-click "update all" (Desktop, dashboard, ``/plugins update``), the one-updater-per-plugin lock,
 and the notice ``hermes update`` prints when it moved catalog pins.
 

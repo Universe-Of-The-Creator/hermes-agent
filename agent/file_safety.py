@@ -15,6 +15,7 @@ import socket
 from contextlib import suppress
 from functools import lru_cache
 from pathlib import Path
+from types import ModuleType
 from typing import Optional
 
 from hermes_cli.home_data_layout import (
@@ -346,7 +347,10 @@ HOME_CREDENTIAL_FILES = (".netrc", "_netrc", ".pgpass", ".npmrc", ".pypirc", ".g
 
 # Home-relative credential directories (POSIX paths). Also dropped from profile exports (hermes_cli.profiles)
 # and hidden by the dashboard Files API.
-HOME_CREDENTIAL_DIRS = (".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".codex", ".config/gh", ".config/gcloud")
+HOME_CREDENTIAL_DIRS = (
+    ".ssh", ".aws", ".gnupg", ".kube", ".docker", ".azure", ".codex", ".config/gh", ".config/gcloud",
+    # On Windows gcloud, the GitHub CLI and Gpg4win keep theirs under %APPDATA%, not ~/.config or ~/.gnupg.
+    "AppData/Roaming/gcloud", "AppData/Roaming/GitHub CLI", "AppData/Roaming/gnupg")
 
 
 # Basename globs (matched case-folded) that name credential material wherever it sits. Outbound uploads
@@ -602,12 +606,13 @@ _BLOCKED_PROC_SUFFIXES = (
     "/mem", "/auxv", "/pagemap")
 
 
-def is_blocked_device_path(path: str) -> bool:
+def is_blocked_device_path(path: str, *, pathmod: ModuleType = os.path) -> bool:
     """True for a concrete device/fd/proc path that can hang reads or leak process state.
 
-    Path-only (no I/O, no ``~`` expansion): callers pass an expanded path. POSIX spellings only, so
-    after ``normpath`` a Windows path never matches."""
-    normalized = os.path.normpath(path)
+    Path-only (no I/O, no ``~`` expansion): callers pass an expanded path. The list holds POSIX
+    spellings, and Windows' ``normpath`` turns ``/dev/zero`` into ``\\dev\\zero``, so the result is compared with
+    ``/``: a container the Windows host drives has these files. A path with a drive never matches."""
+    normalized = pathmod.normpath(path).replace(pathmod.sep, "/")
     if normalized in _BLOCKED_DEVICE_PATHS:
         return True
     return normalized.startswith("/proc/") and normalized.endswith(_BLOCKED_PROC_SUFFIXES)

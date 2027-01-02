@@ -24,7 +24,7 @@ from agent.i18n import t
 from gateway.chat_mute import any_mutes, clear_chat_mute, event_muted, format_remaining, parse_mute_duration, set_chat_mute
 from gateway.config import HomeChannel, Platform, PlatformConfig, persist_home_channel
 from gateway.platforms.base import BasePlatformAdapter, EphemeralReply, is_schedule_kind
-from gateway.platforms.event import MessageEvent
+from gateway.platforms.event import MessageEvent, TextReply
 from gateway.session import AsyncSessionStore, is_single_principal_session
 from gateway.session_detached import chat_running_key
 from gateway.session_transcript import TranscriptReadError
@@ -872,14 +872,15 @@ class GatewaySlashCommandsMixin(
         return {}
 
     async def _handle_help_command(self, event: MessageEvent) -> str:
-        """Handle /help — list available commands; ``/help <page>`` is the paginated full list."""
+        """Handle /help — list available commands; ``/help <page>`` is the paginated full list.
+        A ``TextReply``, like the other skill lists: a file named in a description is not sent."""
         args = event.get_command_args().strip()
         # A page is the full listing, its own ``help-pages`` permission; without it the one-page help.
         paged = args.isdigit() and not self._check_slash_access(event.source, "help-pages")
         page_size = 15 if event.source.platform == Platform.TELEGRAM else 20  # Telegram messages are shorter
         options = {"page_size": page_size, **self._catalog_options(event)}
-        return self._telegramized_command_reply(
-            event, _execute("help", args=args if paged else "", options=options).text)
+        return TextReply(self._telegramized_command_reply(
+            event, _execute("help", args=args if paged else "", options=options).text))
 
     async def _handle_set_home_command(self, event: MessageEvent) -> str:
         """Handle /sethome command -- set the current chat as the platform's home channel."""
@@ -1515,7 +1516,7 @@ class GatewaySlashCommandsMixin(
                 self._pending_skills_reload_notes = {}
             if session_key:
                 self._pending_skills_reload_notes[session_key] = "\n".join(sections)
-            return "\n".join(lines)
+            return TextReply("\n".join(lines))
         except Exception as e:
             logger.warning("Skills reload failed: %s", e)
             return t("gateway.reload_skills.failed", error=e)
@@ -1535,7 +1536,7 @@ class GatewaySlashCommandsMixin(
             skills = info.get("skills", [])
             desc = info.get("description") or t("gateway.bundles.default_desc", count=len(skills))
             lines += [t("gateway.bundles.item", slug=info["slug"], desc=desc, count=len(skills))] + [f"    · {s}" for s in skills]
-        return "\n".join(lines + ["", t("gateway.bundles.invoke_hint")])
+        return TextReply("\n".join(lines + ["", t("gateway.bundles.invoke_hint")]))
 
     def _blocking_approval_or_stale(self, event: MessageEvent, stale_key: str, none_key: str,
                                     resolve_all: bool = False, choice: str = "once", target: str | None = None):

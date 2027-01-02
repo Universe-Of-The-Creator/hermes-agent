@@ -304,7 +304,7 @@ def fetch_policy(home: Path) -> str:
     except Exception:  # health: allow BLE001 -- a malformed or unreadable config never grants a fetch
         logger.debug("default plugins: unreadable config for %s", home, exc_info=True)
         return "unreadable"
-    allowed = (security if isinstance(security, dict) else {}).get("allow_lazy_installs", True) is True
+    allowed = (security if isinstance(security, dict) else {}).get("allow_lazy_installs", False) is True
     return "allowed" if allowed else "denied"
 
 

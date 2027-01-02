@@ -68,10 +68,12 @@ def world(plugin_world, tmp_path, monkeypatch):
         return real(dest, repos[url].as_uri(), revision, subdir)
     monkeypatch.setattr(plugins_cmd, "_clone_plugin_repo", clone)
     homes = [plugin_world.home]
+    (plugin_world.home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     for index in range(4):
         profile = plugin_world.home / "profiles" / f"p{index}"
         profile.mkdir(parents=True)
-        (profile / "config.yaml").write_text("plugins:\n  enabled: []\n  disabled: []\n", encoding="utf-8")
+        (profile / "config.yaml").write_text(
+            "plugins:\n  enabled: []\n  disabled: []\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
         homes.append(profile)
     return homes, entries, clones
 

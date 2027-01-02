@@ -222,6 +222,18 @@ def test_cache_force_expiry_and_passive_opt_out(installation, monkeypatch):
     assert requests.count(url) == 5
 
 
+def test_a_missing_updates_check_key_leaves_the_passive_check_off(installation):
+    """The hardened default keeps passive update checks off when config omits the key."""
+    from hermes_cli.source_check import check_for_updates
+
+    root, _linked, home, _base, _head, _responses, requests, _git = installation
+    (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
+    result = check_for_updates(install_root=root, home=home, passive=True)
+    assert result["reason"] == "disabled"
+    assert result["behind"] is None
+    assert requests == []
+
+
 def test_explicit_and_current_branch_heal_only_after_confirmed_absence(installation, monkeypatch):
     from hermes_cli.source_check import check_for_updates
     root, linked, home, _base, _head, _responses, requests, git = installation

@@ -33,7 +33,7 @@ drop_stale_root_modules()
 
 from agent.redact_approval_display import sanitize_command_for_display
 from hermes_cli.archive_safe import normalize_archive_parts
-from hermes_cli.home_data_layout import external_lands_on_proxy_token
+from hermes_cli.home_data_layout import external_lands_on_proxy_token, profile_root_entry
 from hermes_cli.import_record import protected_destination
 from hermes_constants import get_default_hermes_root, get_hermes_home, profile_name_for_home
 from persistence.core.admin import AdminUnsupported
@@ -274,7 +274,14 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
     from hermes_cli.sqlite_safe_read import connect_tracked
 
     dst_conn: Optional[sqlite3.Connection] = None
+    widest_mode = 0o700  # of the restored file: a new one is owner-only, an existing one keeps its group bits
     try:
+        if dst.exists():
+            widest_mode = dst.stat().st_mode & 0o770
+        else:
+            # SQLite would create it with the umask's mode, and an interrupted restore would leave it that way.
+            # The resolved path: O_EXCL refuses a link, and SQLite creates the file a dangling link names.
+            os.close(os.open(os.path.realpath(dst), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
         dst_conn = connect_tracked(str(dst), tracking_path=dst)
         try:
             # Force a WAL checkpoint so the backup starts from a clean
@@ -289,9 +296,10 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
         finally:
             src_conn.close()
         dst_conn.close()
-        # Restore original file permissions from the snapshot
+        # Restore original file permissions from the snapshot, never wider than the live file's: snapshots
+        # written by older releases are 0644 and would open up a live 0600 database.
         try:
-            mode = src.stat().st_mode
+            mode = src.stat().st_mode & widest_mode
             dst.chmod(mode)
         except OSError as exc:
             # The data is restored; only the snapshot's file mode could not be carried over.
@@ -362,7 +370,7 @@ def _restore_db_pages(src: Path, dst: Path) -> bool:
                     tmp.unlink(missing_ok=True)
                     logger.error("Refusing unlink+move restore of %s: no verified copy of %s", dst, src)
                     return False
-                tmp.chmod(src.stat().st_mode)
+                tmp.chmod(src.stat().st_mode & widest_mode)
                 dst.unlink(missing_ok=True)
                 # Drop the destination's sidecars before installing the
                 # snapshot. The snapshot is a checkpointed ``sqlite3.backup()``
@@ -713,6 +721,29 @@ class ResultRestore:
         return db not in self.restored and db.exists()
 
 
+def restore_refusal(root: Path, parts: tuple[str, ...]) -> Optional[str]:
+    """Why the member at *parts* may not be written below *root*, or None.
+
+    Every destination has to resolve inside the home. The host folders of a terminal sandbox
+    (``sandboxes/<backend>/<task>/workspace`` and ``home``) are also its container's ``/workspace``
+    and ``/root``: the container can replace any entry there with a link into the home, which still
+    resolves inside it, and a restore through that link would put the sandbox's files among Hermes'
+    own. So nothing below a task folder is restored through a link. The container cannot reach the
+    task folder or anything above it: a link there is the user's own layout and is followed, like
+    every other link that stays inside the home.
+    The folder is matched case-folded: on a case-insensitive volume ``Sandboxes/`` IS that folder.
+    """
+    home, resolved = root.resolve(), root.joinpath(*parts).resolve()
+    if not resolved.is_relative_to(home):
+        return "path traversal blocked"
+    folded = tuple(part.casefold() for part in parts)
+    if profile_root_entry(folded) == "sandboxes":
+        below_task = 5 if folded[0] == "profiles" else 3  # [profiles/<name>/]sandboxes/<backend>/<task>/
+        if resolved != home.joinpath(*parts[:below_task]).resolve().joinpath(*parts[below_task:]):
+            return "not restored, a link has replaced part of this sandbox path"
+    return None
+
+
 def _default_new_file_mode() -> Optional[int]:
     """Return the mode ``open(path, "wb")`` gives a file it has to create.
 
@@ -924,6 +955,16 @@ def _print_replaced_data_warnings(
         for rel, before, after in rows:
             print(f"    {rel}: {before[0]} {units[0]} / {before[1]} {units[1]} -> {after[0]} / {after[1]}")
         print(f"    Anything recorded after the backup was taken is not in it. {recovery_hint()}")
+
+
+def _secure_restored_file(target: Path) -> None:
+    """Tighten a restored secret file to 0600. The sent-message index gets the mode and owner the gateway's own
+    writes give it; a file of that name outside a ``state`` folder is not the index."""
+    from gateway.rich_sent_store import INDEX_FILENAME, claim_index_mode
+    if target.name != INDEX_FILENAME:
+        os.chmod(target, 0o600)
+    elif target.parent.name == "state":
+        os.chmod(target, claim_index_mode(str(target)))
 
 
 def _import_db_member(

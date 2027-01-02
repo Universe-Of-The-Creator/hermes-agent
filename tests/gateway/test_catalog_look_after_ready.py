@@ -38,7 +38,9 @@ def _install(home, name):
     (plugin / "plugin.yaml").write_text(f"name: {name}\nversion: 1.0.0\n", encoding="utf-8")
     (plugin / "__init__.py").write_text("from pathlib import Path\n\n\ndef register(ctx):\n"
                                         "    Path(__file__).with_name('loaded').touch()\n", encoding="utf-8")
-    (home / "config.yaml").write_text(f"_config_version: 1\nplugins:\n  enabled: [{name}]\n", encoding="utf-8")
+    (home / "config.yaml").write_text(
+        f"_config_version: 1\nsecurity:\n  allow_lazy_installs: true\nplugins:\n  enabled: [{name}]\n",
+        encoding="utf-8")
     return plugin / "loaded"
 
 
@@ -49,7 +51,9 @@ def fleet(tmp_path, monkeypatch):
     homes = [root, root / "profiles" / "one", root / "profiles" / "two"]
     for home in homes:
         home.mkdir(parents=True)
-        (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
+        # The old default allowed a missing key. Pin that value so the download assertions still run.
+        (home / "config.yaml").write_text(
+            "_config_version: 1\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("HERMES_HOME", str(root))
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
@@ -149,7 +153,8 @@ def test_a_home_waits_for_the_recall_list_however_its_plugin_is_laid_out(fleet, 
             (home / "plugins" / at / "plugin.yaml").write_text("name: foo\nversion: 1.0.0\n", encoding="utf-8")
             (home / "plugins" / at / "__init__.py").write_text("def register(ctx):\n    pass\n", encoding="utf-8")
     (home / "config.yaml").write_text(
-        f"_config_version: 1\nplugins:\n  enabled: [team/foo]\n  disabled: [{disabled}]\n", encoding="utf-8")
+        f"_config_version: 1\nsecurity:\n  allow_lazy_installs: true\n"
+        f"plugins:\n  enabled: [team/foo]\n  disabled: [{disabled}]\n", encoding="utf-8")
     asyncio.run(_boot(fleet))
     assert fleet.downloads == [1] and _copy(home).exists()
 
@@ -178,6 +183,15 @@ def test_an_install_due_by_the_catalog_on_disk_still_happens_before_ready(fleet)
     (fleet.homes[1] / ".env").write_text("CHATLATE_TOKEN=t\n", encoding="utf-8")
     asyncio.run(_boot(fleet))
     assert fleet.installs == [(fleet.homes[1], ["chatlate"])]
+
+
+def test_a_home_with_no_lazy_install_setting_does_not_download_the_catalog(fleet):
+    """The hardened default treats a missing allow_lazy_installs key as off."""
+    for home in fleet.homes:
+        (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
+    asyncio.run(_boot(fleet))
+    asyncio.run(_ready())
+    assert fleet.downloads == [] and fleet.installs == []
 
 
 def test_the_platform_shortcut_finds_what_the_full_shipped_catalog_lists():

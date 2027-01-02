@@ -485,12 +485,12 @@ it prints the list and updates nothing unless you pass `--yes`; with `--yes`,
 consent prompts fail closed as in any non-interactive update (new
 capabilities stay ungranted, a widened `verified` or `community` catalog pin or an inactive `tier: official` catalog pin is not applied).
 
-Auto-update is on by default (`plugins.auto_apply: true`): the gateway's
-scheduled check applies the same catalog re-pins and tracked Git pulls on its
-own. To turn it off, run `hermes plugins auto-update off` (or use the
-**Auto-update** switch on the Desktop Plugins tab, or set
-`plugins.auto_apply: false`); plugins then only update when you run
-`hermes plugins update`. A value you set explicitly is kept. The next chat
+Auto-update is off by default (`plugins.auto_apply: false`): the gateway's
+scheduled check reports updates and does not apply them. To turn it on, run
+`hermes plugins auto-update on` (or use the **Auto-update** switch on the
+Desktop Plugins tab, or set `plugins.auto_apply: true`); plugins then update
+when you run `hermes plugins update`, or unattended once auto-update is on.
+A value you set explicitly is kept. The next chat
 you open, in any app, starts with a one-time notice naming each plugin that
 was updated (old → new commit), and each one that needs your review with the
 command to run. In Desktop, expand **Details** to see why the update paused and copy the command,
@@ -991,6 +991,11 @@ What changes in `host` mode:
   drops any `Set-Cookie` header they carry (logging it once per plugin) rather than let a plugin set or
   overwrite the dashboard's cookies. This also applies to another agent's plugins, which always run in
   a host.
+- **No gateway credentials.** A request Hermes forwards to a hosted plugin's API arrives without the
+  dashboard's own `Authorization`, `Cookie`, session-token and gateway-ticket headers and without the
+  query keys the gateway reads itself: `token`, `ticket`, `internal`, `display_ticket`, `attach` and
+  `profile`. Give your own query parameters other names. A route that calls `_require_token` still
+  works: the gateway's decision reaches the host on its private channel.
 
 **What the launcher confines.** `plugins.host.launcher` confines the plugin's own process: the files it opens, the programs it starts and
 the connections it makes, as far as your sandbox runner restricts them. That includes the locale files it

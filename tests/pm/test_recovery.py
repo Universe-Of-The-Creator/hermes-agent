@@ -139,6 +139,8 @@ def test_desktop_preflight_syncs_restored_provider_before_gateway_start(tmp_path
     config = profile / "config.yaml"
     selection = "memory:\n  provider: example\n"
     config.write_text(selection, encoding="utf-8")
+    # The root home used to allow a missing key. Pin that old value so the assertions below still run.
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.delenv("HERMES_RUNTIME_DIR", raising=False)
@@ -199,7 +201,7 @@ def test_desktop_preflight_syncs_restored_provider_before_gateway_start(tmp_path
     config.write_text(selection + "security:\n  allow_lazy_installs: false\n", encoding="utf-8")
     assert defaults.ensure_defaults()[0] == 0
     assert attempts == []
-    config.write_text(selection, encoding="utf-8")
+    config.write_text(selection + "security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     code, result = defaults.ensure_defaults()
     assert attempts == [{}]
     assert (store / "facts.json").read_bytes() == baked
@@ -231,7 +233,7 @@ def test_desktop_preflight_syncs_restored_provider_before_gateway_start(tmp_path
     checks = len(discovered)
     assert defaults.ensure_defaults()[0] == 0
     assert len(discovered) == checks  # unchanged inputs: the settled start skips discovery
-    config.write_text(selection + "# restored\n", encoding="utf-8")
+    config.write_text(selection + "security:\n  allow_lazy_installs: true\n# restored\n", encoding="utf-8")
     assert defaults.ensure_defaults()[0] == 0
     assert len(discovered) == checks + 1
     # A provider's dependency declaration edited in place (its folder's stat unchanged) is checked too.
@@ -240,6 +242,22 @@ def test_desktop_preflight_syncs_restored_provider_before_gateway_start(tmp_path
     assert defaults.ensure_defaults()[0] == 0
     assert len(discovered) == checks + 2
     assert selected_venv(core) == selected
+
+
+def test_desktop_preflight_skips_when_the_lazy_install_key_is_absent(tmp_path, monkeypatch):
+    """A missing allow_lazy_installs key is the hardened default: ensure does not fetch."""
+    from hermes_cli import default_plugins as defaults
+
+    home = tmp_path / "home"
+    home.mkdir()
+    (home / "config.yaml").write_text("memory:\n  provider: example\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setenv("HERMES_HOME", str(home))
+    monkeypatch.delenv("HERMES_RUNTIME_DIR", raising=False)
+    monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
+    code, payload = defaults.ensure_defaults()
+    assert code == defaults.ENSURE_EXIT_SKIPPED
+    assert payload["state"] == "skipped"
 
 
 @pytest.mark.parametrize("failure", [None, "missing_lock", "corrupt_facts", "empty_environment", "missing_extras", "validation", "publication"])

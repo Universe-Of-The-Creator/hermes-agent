@@ -655,7 +655,9 @@ def check_for_updates(*, install_root: Path | None = None, home: Path | None = N
     profile_config: dict | None = None
     if passive:
         profile_config = require_readable_config_before_write(home / "config.yaml")
-        if (profile_config.get("updates") or {}).get("check") is False:
+        updates = profile_config.get("updates")
+        check = updates.get("check") if isinstance(updates, dict) else None
+        if check is not True:
             return {**result, "reason": "disabled"}
     if profile_config is not None and home == root_cfg_path.parent.resolve():
         channel_config = profile_config

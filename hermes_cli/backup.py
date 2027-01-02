@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import sys
@@ -48,12 +49,13 @@ from hermes_cli.backup_restore import (
     _import_db_member,
     _is_store_file,
     _print_replaced_data_warnings,
-    _restore_auth_json,
+    _restore_auth_json, _secure_restored_file,
     _restore_destination_epoch,
     _restore_snapshot_entry,
     _safe_restore_db,
     _set_config_path_value,
     _validate_backup_zip,
+    restore_refusal,
 )
 
 logger = logging.getLogger(__name__)
@@ -159,8 +161,7 @@ _EXCLUDED_PREFIXES = (
 # both covered. They hold runtime state namespaced to the SOURCE machine: ``gateway_state.json``
 # drives the container-boot reconciler (a foreign value leaves the gateway stuck "starting" and
 # disconnected from the Nous portal); PID/lock/registry files reference source PIDs. Mirrors
-# ``container_boot._STALE_RUNTIME_FILES``; import filters too because older backups predate the
-# backup-side exclusions.
+# ``container_boot._STALE_RUNTIME_FILES``; import filters too because older backups predate the backup-side exclusions.
 _IMPORT_SKIP_NAMES = {"gateway_state.json", "gateway.pid", "cron.pid", "gateway.lock", "processes.json"}
 
 try:  # zipfile already imports lzma (free); it is absent only from Pythons built without liblzma
@@ -178,11 +179,10 @@ _ZIP_MEMBER_READ_ERRORS: tuple[type[BaseException], ...] = (
 # vault.key / vault.json.enc: the local credential vault (agent/vault_store.py)
 # IS included in backups (user-entered secrets, not regenerable — unlike the
 # excluded browser-profile/ snapshot) but must come back owner-only.
-_SECRET_FILE_NAMES = {".env", "auth.json", "state.db", "vault.key", "vault.json.enc"}
+_SECRET_FILE_NAMES = {".env", "auth.json", "state.db", "vault.key", "vault.json.enc", "rich_sent_index.json"}
 
 # Reserved archive subtree for memory-provider state OUTSIDE HERMES_HOME (e.g. ~/.honcho, via
-# MemoryProvider.backup_paths()), stored and restored relative to the user's home; paths not
-# under home are skipped.
+# MemoryProvider.backup_paths()), stored and restored relative to the user's home; paths not under home are skipped.
 _EXTERNAL_PREFIX = "_external/"
 
 
@@ -924,10 +924,8 @@ def _import_members_exclusive(
 
         target = hermes_root.joinpath(*parts)
 
-        try:
-            target.resolve().relative_to(hermes_root.resolve())
-        except ValueError:
-            errors.append(f"  {rel}: path traversal blocked")
+        if refusal := restore_refusal(hermes_root, parts):
+            errors.append(f"  {rel}: {refusal}")
             continue
 
         try:
@@ -952,7 +950,7 @@ def _import_members_exclusive(
             if target.name == "config.yaml":  # extraction keeps the live file's mode
                 drop_other_access(target)
             if target.name in _SECRET_FILE_NAMES:
-                os.chmod(target, 0o600)
+                _secure_restored_file(target)
             restored += 1
         except (OSError, *_ZIP_MEMBER_READ_ERRORS) as exc:
             if keep_host is not None and keep_host.messaging_off and target.name == "config.yaml":
@@ -1196,7 +1194,8 @@ def _create_quick_snapshot_locked(
         return True
 
     ts = datetime.now(UTC).strftime("%Y%m%d-%H%M%S")
-    base_snap_id = f"{ts}-{label}" if label else ts
+    slug = re.sub(r'[\x00-\x1f/\\:*?"<>|]', lambda m: f"%{ord(m[0]):02X}", label or "")
+    base_snap_id = f"{ts}-{slug}" if slug else ts
     snap_id = base_snap_id
     suffix = 2
     while (root / snap_id).exists():
@@ -1510,6 +1509,8 @@ def _restore_quick_snapshot_exclusive(snapshot_id: str, home: Path) -> bool:
         restored = 0
         auth_restore_failed = False
         for rel in meta.get("files", {}):
+            if rel.endswith(_SQLITE_SIDECAR_SUFFIXES):
+                continue
             entry = _entry_paths(rel)
             if entry is None:
                 logger.error("Manifest path traversal blocked: %s", rel)

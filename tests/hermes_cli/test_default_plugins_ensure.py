@@ -39,6 +39,9 @@ def _entry(name: str, *, tier: str = "official", sha: str = "a" * 40, default: b
 def _setup_env(tmp_path: Path, monkeypatch, entries_ref: list, live_ref: list):
     home = tmp_path / "home"
     home.mkdir(exist_ok=True)
+    config = home / "config.yaml"
+    if not config.exists():
+        config.write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-ensure-1")
@@ -329,7 +332,8 @@ def test_profile_provision_runs_foreground_ensure_for_new_home(tmp_path, monkeyp
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
-    (home / "config.yaml").write_text("model:\n  default: m\n  provider: openrouter\n", encoding="utf-8")
+    (home / "config.yaml").write_text(
+        "model:\n  default: m\n  provider: openrouter\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.setattr(profiles, "seed_profile_skills", lambda path, quiet=True, problems=None: {"copied": []})
     monkeypatch.setattr(default_plugins, "default_entries", lambda: [_entry("hermes-security")])
     monkeypatch.setattr(pc, "fetch_live_catalog", lambda **kwargs: {"entries": [_entry_dict("hermes-security")]})
@@ -340,6 +344,12 @@ def test_profile_provision_runs_foreground_ensure_for_new_home(tmp_path, monkeyp
 
     result = provision_profile(ProfileCreateRequest(name="work", alias=False, mirror_credentials=False))
     assert result.path == home / "profiles" / "work"
+    # A new profile with no security.allow_lazy_installs follows the hardened default and fetches nothing.
+    assert not (result.path / "plugins" / "hermes-security").exists()
+    assert calls == []
+    (result.path / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
+    code, payload = default_plugins.ensure_defaults(homes=[result.path], timeout=30, say=lambda _m: None)
+    assert code == 0 and payload["installed"] == ["hermes-security"]
     assert (result.path / "plugins" / "hermes-security").is_dir()
     assert calls == [(result.path, "hermes-security")]
     assert result.warnings == []
@@ -350,6 +360,7 @@ def test_cli_subprocess_ensure_json_with_cached_catalog_and_fast_path(tmp_path):
     home = tmp_path / "hermes_home"
     cache = home / "cache"
     cache.mkdir(parents=True)
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     (cache / "plugin-catalog.json").write_text(
         json.dumps({
             "generated_at": "2099-01-01T00:00:00+00:00",
@@ -400,6 +411,7 @@ def test_fast_settled_hit_invalidates_when_live_cache_file_changes(tmp_path, mon
     home = tmp_path / "home"
     cache = home / "cache"
     cache.mkdir(parents=True)
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-fast-1")
@@ -485,6 +497,7 @@ def test_ensure_offline_with_expired_stale_cache_fails_open_without_installing(t
     home = tmp_path / "home"
     cache = home / "cache"
     cache.mkdir(parents=True)
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-stale-offline")
@@ -533,6 +546,7 @@ def _settled_on_a_stale_catalog(tmp_path, monkeypatch, capsys) -> tuple[Path, Pa
     home = tmp_path / "home"
     cache = home / "cache"
     cache.mkdir(parents=True)
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.delenv("HERMES_DISABLE_LAZY_INSTALLS", raising=False)
     monkeypatch.setenv("HERMES_HOME", str(home))
     monkeypatch.setattr(default_plugins, "_identity", lambda: "rev-stale-settled")
@@ -671,7 +685,8 @@ def test_disabled_plugin_with_stale_installing_marker_is_not_reinstalled(tmp_pat
     plugin_dir = home / "plugins" / "langfuse"
     plugin_dir.mkdir(parents=True)
     (plugin_dir / "keep.txt").write_text("user tree", encoding="utf-8")
-    (home / "config.yaml").write_text("plugins:\n  disabled:\n    - langfuse\n", encoding="utf-8")
+    (home / "config.yaml").write_text(
+        "plugins:\n  disabled:\n    - langfuse\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
     marker = default_plugins._installing(home, entries[0])
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch()
@@ -700,6 +715,7 @@ def test_record_only_pass_never_installs_in_process_when_new_home_appears_mid_lo
 
     new_profile = tmp_path / "new-profile"
     new_profile.mkdir()
+    (new_profile / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     homes_list = [home]
     monkeypatch.setattr(pm.plugins_state, "dependency_homes", lambda: list(homes_list))
 

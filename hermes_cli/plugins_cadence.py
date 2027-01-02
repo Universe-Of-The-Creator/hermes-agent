@@ -4,7 +4,7 @@ Runs at gateway start + the periodic tick when
 ``plugins.auto_update_check_hours`` (default 24, 0 disables) says it's
 due, writes a plugin-check receipt (pm.receipt, kind 'plugin-check'),
 and logs ONE actionable line when updates exist. ``plugins.auto_apply``
-(default on; ``hermes plugins auto-update off`` opts out) then applies
+(default off; ``hermes plugins auto-update on`` opts in) then applies
 catalog and tracked git updates through cmd_update's scan/consent
 pipeline; anything that needs a decision is skipped and surfaced, and
 the user is told once what was updated or needs review.
@@ -120,14 +120,14 @@ def check_interval_hours(config_get: Callable | None = None) -> float:
 
 
 def auto_apply_enabled(config_get: Callable | None = None) -> bool:
-    """``plugins.auto_apply``; unset means on. A config that cannot be read applies nothing: the
+    """``plugins.auto_apply``; unset means off. A config that cannot be read applies nothing: the
     user's opt-out may be in it."""
     try:
         value = (config_get or _read_config_value)("plugins", "auto_apply")
     except (Exception, SystemExit):  # SystemExit: ConfigBackendUnavailable
         logging.getLogger(__name__).debug("plugins.auto_apply unreadable; not applying", exc_info=True)
         return False
-    return is_truthy_value(value, default=True)
+    return is_truthy_value(value, default=False)
 
 
 def _read_config_value(section: str, key: str):
