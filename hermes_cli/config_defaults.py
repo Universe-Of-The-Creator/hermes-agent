@@ -1982,7 +1982,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "network": {
         # Force IPv4. With broken/unreachable IPv6, Python tries AAAA first and hangs for the full
         # TCP timeout before falling back. True skips IPv6 entirely.
-        "force_ipv4": True,
+        "force_ipv4": False,
     },
     # Gateway monitoring: service health + redacted operational diagnostics exported over OTLP to an
     # operator endpoint (OTEL Collector, DataDog, ...). Content-free by construction: no prompts,

@@ -490,7 +490,7 @@ load_hermes_dotenv(project_env=PROJECT_ROOT / ".env")
 # imports agent.redact, which snapshots the flag exactly once at import. A
 # .env value still wins — this is config.yaml fallback only. network.force_ipv4
 # is read from the same parse to avoid a second full load_config() (~17ms).
-_FORCE_IPV4_EARLY = True
+_FORCE_IPV4_EARLY = False
 from hermes_cli.config_backend import config_exists, user_config_ignored
 try:
     # The effective-config cache (shared raw parse with read_raw_config()) means this SAME parse
@@ -508,8 +508,8 @@ try:
                 if _early_redact is not None:
                     os.environ["HERMES_REDACT_SECRETS"] = str(_early_redact).lower()
         _early_net_cfg = _early_cfg_raw.get("network", {})
-        if isinstance(_early_net_cfg, dict) and "force_ipv4" in _early_net_cfg:
-            _FORCE_IPV4_EARLY = bool(_early_net_cfg.get("force_ipv4"))
+        if isinstance(_early_net_cfg, dict) and _early_net_cfg.get("force_ipv4"):
+            _FORCE_IPV4_EARLY = True
         del _early_cfg_raw
     del _cfg_path
 except Exception:

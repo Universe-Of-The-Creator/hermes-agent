@@ -665,16 +665,6 @@ class TestDualStackBind:
         except OSError:
             pytest.skip("IPv6 stack unavailable on this host (cannot bind ::1)")
         monkeypatch.delenv("LINE_HOST", raising=False)
-        # Earlier tests in this file import gateway.run, which applies network.force_ipv4.
-        # The hardened default is true; this assertion is the dual-stack bind, so pin the old value.
-        import socket as _socket_mod
-        patched = _socket_mod.getaddrinfo
-        if getattr(patched, "_hermes_ipv4_patched", False):
-            # The wrapper closes over the resolver that was installed before it, including the test fence.
-            _socket_mod.getaddrinfo = next(
-                cell.cell_contents for cell in patched.__closure__
-                if callable(cell.cell_contents) and cell.cell_contents is not patched
-            )
         ad = LineAdapter(self._cfg(port=0))
         ad._client = MagicMock()
         ad._client.get_bot_user_id = AsyncMock(return_value="Ubot")
@@ -697,15 +687,20 @@ class TestDualStackBind:
             )
         finally:
             await ad._runner.cleanup()
-            _socket_mod.getaddrinfo = patched
 
     @pytest.mark.asyncio
-    async def test_default_bind_is_ipv4_only_when_force_ipv4_is_on(self, monkeypatch):
-        """The hardened default keeps the LINE webhook on IPv4."""
+    async def test_force_ipv4_true_binds_ipv4_only(self, monkeypatch, tmp_path):
+        """Setting network.force_ipv4: true keeps the LINE webhook on IPv4."""
         import socket as _socket
         from hermes_constants import apply_ipv4_preference
+        from hermes_cli.config import load_config_readonly
 
+        home = tmp_path / "home"
+        home.mkdir()
+        (home / "config.yaml").write_text("network:\n  force_ipv4: true\n", encoding="utf-8")
+        monkeypatch.setenv("HERMES_HOME", str(home))
         monkeypatch.delenv("LINE_HOST", raising=False)
+        assert load_config_readonly().get("network", {}).get("force_ipv4") is True
         previous = _socket.getaddrinfo
         if getattr(previous, "_hermes_ipv4_patched", False):
             _socket.getaddrinfo = next(

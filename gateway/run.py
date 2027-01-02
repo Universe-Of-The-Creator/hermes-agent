@@ -1899,7 +1899,7 @@ if config_exists(_config_path) and not _home_elsewhere:  # elsewhere: that backe
 try:
     from hermes_constants import apply_ipv4_preference
     _network_cfg = _cfg.get("network", {})
-    if not isinstance(_network_cfg, dict) or _network_cfg.get("force_ipv4", True):
+    if isinstance(_network_cfg, dict) and _network_cfg.get("force_ipv4"):
         apply_ipv4_preference(force=True)
 except Exception as _bootstrap_exc:
     print(f"  Warning: IPv4 preference application failed: {_bootstrap_exc}", file=sys.stderr)
