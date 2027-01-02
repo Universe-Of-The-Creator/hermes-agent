@@ -18,7 +18,7 @@ from hermes_cli import boot_bootstrap, default_plugins, post_update
 def install(tmp_path, monkeypatch):
     home = tmp_path / ".hermes"
     home.mkdir()
-    (home / "config.yaml").write_text("{}\n", encoding="utf-8")
+    (home / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HERMES_HOME", str(home))
     tree = tmp_path / "payload"
@@ -179,7 +179,8 @@ def test_settled_marker_fallback_spawns_for_unrecorded_home(install, tmp_path, m
     )
 
     # Default home already recorded the plugin, but profile_home has neither installed nor recorded it.
-    (home / "config.yaml").write_text("_default_plugins_installed:\n  - hermes-security\n", encoding="utf-8")
+    (home / "config.yaml").write_text(
+        "_default_plugins_installed:\n  - hermes-security\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
     cached = default_plugins._cached_default_entries()
     assert cached is not None and [e.name for e in cached] == ["hermes-security"]
     default_plugins._write_settled(
@@ -213,7 +214,7 @@ def test_settled_marker_fast_path_holds_for_every_profile_copy(install, tmp_path
              "maintainer": "NousResearch", "tier": "official", "default": False}
     for i, h in enumerate((home, profile)):
         (h / "cache").mkdir(parents=True)
-        (h / "config.yaml").write_text("{}\n", encoding="utf-8")
+        (h / "config.yaml").write_text("security:\n  allow_lazy_installs: true\n", encoding="utf-8")
         (h / "cache" / "plugin-catalog.json").write_text(json.dumps({"entries": [entry], "removed": []}), encoding="utf-8")
         os.utime(h / "cache" / "plugin-catalog.json", (time.time() - i, time.time() - i))
     default_plugins._write_settled(default_plugins._state(home, "settled"), "aaaa1111",

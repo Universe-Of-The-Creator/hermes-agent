@@ -45,7 +45,8 @@ def home(tmp_path):
 
 
 def _config(home, extra=""):
-    (home / "config.yaml").write_text(f"_default_plugins_installed: [google]\n{extra}", encoding="utf-8")
+    lazy = "" if "allow_lazy_installs" in extra else "security:\n  allow_lazy_installs: true\n"
+    (home / "config.yaml").write_text(f"_default_plugins_installed: [google]\n{lazy}{extra}", encoding="utf-8")
 
 
 def test_a_settled_check_imports_no_config_stack(home, tmp_path):
