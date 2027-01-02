@@ -72,7 +72,8 @@ def test_boots_during_a_failing_pass_never_repeat_it(tmp_path):
     home, signals = tmp_path / "home", tmp_path / "signals"
     home.mkdir()
     signals.mkdir()
-    (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
+    (home / "config.yaml").write_text(
+        "_config_version: 1\nsecurity:\n  allow_lazy_installs: true\n", encoding="utf-8")
     env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
     env.update(HOME=str(tmp_path), HERMES_HOME=str(home), HERMES_DISABLE_LAZY_INSTALLS="0",  # the real boot step
                PYTHONPATH=str(Path(default_plugins.__file__).parents[1]))
@@ -104,3 +105,19 @@ def test_boots_during_a_failing_pass_never_repeat_it(tmp_path):
     assert _lines(signals / "attempts") == 1, "the coordinator repeated a failing pass a boot re-requested"
     assert _lines(signals / "spawned") == 0, "a boot started another installer while one was running"
     assert after.get("spawned") is False
+
+
+def test_a_home_with_no_lazy_install_setting_does_not_start_the_failing_pass(tmp_path):
+    """The hardened default treats a missing allow_lazy_installs key as off."""
+    home, signals = tmp_path / "home", tmp_path / "signals"
+    home.mkdir()
+    signals.mkdir()
+    (home / "config.yaml").write_text("_config_version: 1\n", encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("HERMES_", "PYTHONPATH"))}
+    env.update(HOME=str(tmp_path), HERMES_HOME=str(home), HERMES_DISABLE_LAZY_INSTALLS="0",
+               PYTHONPATH=str(Path(default_plugins.__file__).parents[1]))
+    done = subprocess.run([sys.executable, "-c", _COORDINATOR, str(signals)], env=env, check=False,
+                          capture_output=True, text=True, timeout=120)
+    assert done.returncode == 0, done.stderr
+    assert json.loads(done.stdout.strip().splitlines()[-1]) == {"installed": [], "owed": []}
+    assert not (signals / "attempts").exists()

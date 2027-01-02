@@ -665,6 +665,16 @@ class TestDualStackBind:
         except OSError:
             pytest.skip("IPv6 stack unavailable on this host (cannot bind ::1)")
         monkeypatch.delenv("LINE_HOST", raising=False)
+        # Earlier tests in this file import gateway.run, which applies network.force_ipv4.
+        # The hardened default is true; this assertion is the dual-stack bind, so pin the old value.
+        import socket as _socket_mod
+        patched = _socket_mod.getaddrinfo
+        if getattr(patched, "_hermes_ipv4_patched", False):
+            # The wrapper closes over the resolver that was installed before it, including the test fence.
+            _socket_mod.getaddrinfo = next(
+                cell.cell_contents for cell in patched.__closure__
+                if callable(cell.cell_contents) and cell.cell_contents is not patched
+            )
         ad = LineAdapter(self._cfg(port=0))
         ad._client = MagicMock()
         ad._client.get_bot_user_id = AsyncMock(return_value="Ubot")
@@ -687,6 +697,36 @@ class TestDualStackBind:
             )
         finally:
             await ad._runner.cleanup()
+            _socket_mod.getaddrinfo = patched
+
+    @pytest.mark.asyncio
+    async def test_default_bind_is_ipv4_only_when_force_ipv4_is_on(self, monkeypatch):
+        """The hardened default keeps the LINE webhook on IPv4."""
+        import socket as _socket
+        from hermes_constants import apply_ipv4_preference
+
+        monkeypatch.delenv("LINE_HOST", raising=False)
+        previous = _socket.getaddrinfo
+        if getattr(previous, "_hermes_ipv4_patched", False):
+            _socket.getaddrinfo = next(
+                cell.cell_contents for cell in previous.__closure__
+                if callable(cell.cell_contents) and cell.cell_contents is not previous
+            )
+        apply_ipv4_preference(force=True)
+        ad = LineAdapter(self._cfg(port=0))
+        from aiohttp import web
+        ad._app = web.Application()
+        ad._runner = web.AppRunner(ad._app)
+        await ad._runner.setup()
+        site = web.TCPSite(ad._runner, ad.webhook_host, 0)
+        try:
+            await site.start()
+            addrs = list(ad._runner.addresses)
+            assert any(len(a) == 2 for a in addrs), f"IPv4 bind missing — got {addrs}"
+            assert not any(len(a) == 4 for a in addrs), f"IPv6 bind present under force_ipv4 — got {addrs}"
+        finally:
+            await ad._runner.cleanup()
+            _socket.getaddrinfo = previous
 
 
 class TestMediaPublicUrlGuard:
